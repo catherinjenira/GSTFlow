@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+backend/venv/
+.pytest_cache/
+
+# Environment & Local DB
+.env
+storage/gstflow.db
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/generated/*
+!storage/generated/.gitkeep
+storage/watched/*
+!storage/watched/.gitkeep
+*.log
+
+# IDE
+.vscode/
+.idea/

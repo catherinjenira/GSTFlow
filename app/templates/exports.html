@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Exports</h1>
+    <p class="page-subtitle">Export approved GST purchase invoices to accounting CSV, Tally-compatible Purchase Voucher XML, or Monthly Register.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">A. Accounting CSV Export</h2>
+      <span class="badge badge-approved">Approved Only Default</span>
+    </div>
+    <div class="panel-body">
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+        Exports client name, supplier details, GSTIN, invoice number/date, place of supply, taxable value, CGST, SGST, IGST, Cess, total amount, and approval status.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/exports/csv?approved_only=true{% if selected_client_id %}&client_id={{ selected_client_id }}{% endif %}{% if selected_fy_id %}&fy_id={{ selected_fy_id }}{% endif %}" class="btn btn-primary">
+          <i data-lucide="file-spreadsheet" size="15"></i> Download Approved CSV
+        </a>
+        <a href="/exports/csv?approved_only=false{% if selected_client_id %}&client_id={{ selected_client_id }}{% endif %}{% if selected_fy_id %}&fy_id={{ selected_fy_id }}{% endif %}" class="btn">
+          Download All Statuses CSV
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">B. Monthly Purchase Register</h2>
+    </div>
+    <div class="panel-body">
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+        Generate supplier-wise and invoice-wise purchase totals filtered by client, financial year, and month.
+      </p>
+      <a href="/register" class="btn btn-primary"><i data-lucide="table-2" size="15"></i> Open Purchase Register</a>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">C. Tally XML Purchase Vouchers ({{ voucher_count }} Approved Voucher(s))</h2>
+    <span class="badge {{ 'badge-passed' if xml_valid else 'badge-critical' }}">
+      {{ 'XML Schema & Balance Validated' if xml_valid else 'Validation Alert' }}
+    </span>
+  </div>
+  <div class="panel-body">
+    <div class="alert alert-info" style="margin-bottom:14px;">
+      {{ xml_msg }}<br>
+      <small>Note: Tally company ledger configurations vary across firms (e.g., GST classifications, stock-item vs accounting voucher mode). Verify ledger names below before importing into TallyPrime / Tally.ERP 9.</small>
+    </div>
+
+    <form method="post" action="/exports/tally-xml{% if selected_client_id or selected_fy_id %}?{% endif %}{% if selected_client_id %}client_id={{ selected_client_id }}&{% endif %}{% if selected_fy_id %}fy_id={{ selected_fy_id }}{% endif %}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tally Company Name (optional)</label>
+          <input name="company_name" class="form-control" placeholder="SVCURRENTCOMPANY">
+        </div>
+        <div class="form-group">
+          <label>Purchase Ledger</label>
+          <input name="purchase_ledger" class="form-control" value="{{ ledger_cfg.purchase_ledger }}" required>
+        </div>
+        <div class="form-group">
+          <label>Input CGST Ledger</label>
+          <input name="cgst_ledger" class="form-control" value="{{ ledger_cfg.cgst_ledger }}" required>
+        </div>
+        <div class="form-group">
+          <label>Input SGST Ledger</label>
+          <input name="sgst_ledger" class="form-control" value="{{ ledger_cfg.sgst_ledger }}" required>
+        </div>
+        <div class="form-group">
+          <label>Input IGST Ledger</label>
+          <input name="igst_ledger" class="form-control" value="{{ ledger_cfg.igst_ledger }}" required>
+        </div>
+        <div class="form-group">
+          <label>Input Cess Ledger</label>
+          <input name="cess_ledger" class="form-control" value="{{ ledger_cfg.cess_ledger }}" required>
+        </div>
+        <div class="form-group">
+          <label>Round Off Ledger</label>
+          <input name="roundoff_ledger" class="form-control" value="{{ ledger_cfg.roundoff_ledger }}" required>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn btn-primary"><i data-lucide="file-code" size="15"></i> Generate &amp; Download Tally XML</button>
+      </div>
+    </form>
+
+    <details style="margin-top:16px;">
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);">Preview Generated XML</summary>
+      <pre class="mono" style="margin-top:8px;padding:12px;background:var(--bg-subtle);border:1px solid var(--border-color);border-radius:4px;max-height:300px;overflow:auto;">{{ xml_preview }}</pre>
+    </details>
+  </div>
+</div>
+{% endblock %}

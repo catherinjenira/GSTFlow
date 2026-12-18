@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Audit Logs</h1>
+    <p class="page-subtitle">Immutable activity trail covering authentication, uploads, extraction, field edits, approvals, and exports.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div class="filter-tabs">
+      <a href="/audit?action_filter=all" class="filter-tab {% if action_filter == 'all' %}active{% endif %}">All Actions</a>
+      {% for act in actions %}
+      <a href="/audit?action_filter={{ act | urlencode }}" class="filter-tab {% if action_filter == act %}active{% endif %}">{{ act }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Username</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Field Change</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="mono" style="font-size:11.5px;white-space:nowrap;">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td><strong>{{ log.username }}</strong></td>
+          <td class="mono"><span class="badge badge-info">{{ log.action }}</span></td>
+          <td class="mono" style="font-size:12px;">{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
+          <td style="font-size:12px;">
+            {% if log.field_name %}
+            <code class="mono">{{ log.field_name }}</code>:
+            <span style="color:var(--danger);">{{ log.old_value or 'null' }}</span> &rarr;
+            <span style="color:var(--success);">{{ log.new_value or 'null' }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="font-size:12.5px;">{{ log.details or '' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="color:var(--text-muted);">No audit logs matching your filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

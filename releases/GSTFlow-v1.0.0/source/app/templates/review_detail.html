@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Review: {{ invoice.invoice_number or ('Invoice #' ~ invoice.id) }}</h1>
+    <p class="page-subtitle">
+      Client: <strong>{{ invoice.client.name }}</strong> (<span class="mono">{{ invoice.client.gstin }}</span>) &middot;
+      FY {{ invoice.financial_year.label }} &middot;
+      Status:
+      <span class="badge {% if invoice.status == 'Approved' %}badge-approved{% elif invoice.status == 'Needs Review' %}badge-review{% elif invoice.status == 'Rejected' %}badge-rejected{% else %}badge-extracted{% endif %}">
+        {{ invoice.status }}
+      </span>
+    </p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="/review" class="btn">Back to Queue</a>
+    <form method="post" action="/review/{{ invoice.id }}/revalidate" style="margin:0;">
+      <button type="submit" class="btn"><i data-lucide="refresh-cw" size="14"></i> Re-run Validation</button>
+    </form>
+  </div>
+</div>
+
+{% if flash_msg %}
+<div class="alert alert-success">{{ flash_msg }}</div>
+{% endif %}
+{% if flash_err %}
+<div class="alert alert-danger">{{ flash_err }}</div>
+{% endif %}
+
+{% if invoice.critical_error_count > 0 %}
+<div class="alert alert-danger">
+  <strong>Approval Blocked:</strong> {{ invoice.critical_error_count }} critical GST validation error(s) must be corrected and saved before this invoice can be approved.
+</div>
+{% endif %}
+
+<div class="review-split">
+  <!-- LEFT: Document Preview -->
+  <div class="panel">
+    <div class="panel-header">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" id="prevPageBtn" class="btn btn-sm">&lsaquo; Prev</button>
+        <span id="pageNumLabel" class="mono" style="font-size:12px;">Page 1 / {{ doc.page_count }}</span>
+        <button type="button" id="nextPageBtn" class="btn btn-sm">Next &rsaquo;</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" id="zoomOutBtn" class="btn btn-sm">-</button>
+        <span id="zoomLevelLabel" class="mono" style="font-size:12px;">100%</span>
+        <button type="button" id="zoomInBtn" class="btn btn-sm">+</button>
+        <button type="button" id="zoomResetBtn" class="btn btn-sm">Reset</button>
+        <a href="/documents/{{ doc.id }}/file" target="_blank" class="btn btn-sm">Raw File</a>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="viewer-frame">
+        <img
+          id="docPreviewImg"
+          class="viewer-img"
+          src="/documents/{{ doc.id }}/page/1"
+          data-doc-id="{{ doc.id }}"
+          data-total-pages="{{ doc.page_count }}"
+          alt="Invoice Document Preview"
+        >
+      </div>
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);">
+          Extracted Text ({{ doc.extraction_method or 'unknown' }}, {{ ((doc.extraction_confidence or 0) * 100) | round | int }}% confidence)
+        </summary>
+        <pre class="mono" style="margin-top:8px;padding:10px;background:var(--bg-subtle);border:1px solid var(--border-color);border-radius:4px;max-height:220px;overflow:auto;white-space:pre-wrap;">{{ doc.raw_text or 'No text extracted.' }}</pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- RIGHT: Editable Fields & Validation -->
+  <div>
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header">
+        <h2 class="panel-title">Extracted Invoice Fields</h2>
+        <span style="font-size:12px;color:var(--text-muted);">All edits are audit-logged</span>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="/review/{{ invoice.id }}/save">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Supplier Name</label>
+              <input name="supplier_name" class="form-control" value="{{ invoice.supplier_name or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Supplier GSTIN</label>
+              <input name="supplier_gstin" class="form-control mono" value="{{ invoice.supplier_gstin or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Supplier State</label>
+              <input name="supplier_state" class="form-control" value="{{ invoice.supplier_state or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Buyer Name</label>
+              <input name="buyer_name" class="form-control" value="{{ invoice.buyer_name or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Buyer GSTIN</label>
+              <input name="buyer_gstin" class="form-control mono" value="{{ invoice.buyer_gstin or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Place of Supply</label>
+              <input name="place_of_supply" class="form-control" value="{{ invoice.place_of_supply or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Invoice Number</label>
+              <input name="invoice_number" class="form-control mono" value="{{ invoice.invoice_number or '' }}">
+            </div>
+            <div class="form-group">
+              <label>Invoice Date (YYYY-MM-DD)</label>
+              <input name="invoice_date" type="date" class="form-control mono" value="{{ invoice.invoice_date.isoformat() if invoice.invoice_date else '' }}">
+            </div>
+            <div class="form-group">
+              <label>Declared GST Rate (%)</label>
+              <input name="declared_gst_rate" type="number" step="0.01" class="form-control num" value="{{ invoice.declared_gst_rate if invoice.declared_gst_rate is not none else '' }}">
+            </div>
+            <div class="form-group">
+              <label>Taxable Value (₹)</label>
+              <input name="taxable_value" type="number" step="0.01" class="form-control num" value="{{ invoice.taxable_value if invoice.taxable_value is not none else '' }}">
+            </div>
+            <div class="form-group">
+              <label>CGST (₹)</label>
+              <input name="cgst_amount" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.cgst_amount or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>SGST (₹)</label>
+              <input name="sgst_amount" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.sgst_amount or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>IGST (₹)</label>
+              <input name="igst_amount" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.igst_amount or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>Cess (₹)</label>
+              <input name="cess_amount" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.cess_amount or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>Discount (₹)</label>
+              <input name="discount_amount" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.discount_amount or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>Round Off (₹)</label>
+              <input name="round_off" type="number" step="0.01" class="form-control num" value="{{ '%.2f' % (invoice.round_off or 0) }}">
+            </div>
+            <div class="form-group">
+              <label>Total Invoice Amount (₹)</label>
+              <input name="total_amount" type="number" step="0.01" class="form-control num" value="{{ invoice.total_amount if invoice.total_amount is not none else '' }}">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:10px;">
+            <label>Review Comments</label>
+            <input name="review_comments" class="form-control" value="{{ invoice.review_comments or '' }}" placeholder="Add verification note or audit remark...">
+          </div>
+
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary"><i data-lucide="save" size="14"></i> Save &amp; Re-validate</button>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color);display:flex;gap:10px;flex-wrap:wrap;">
+          <form method="post" action="/review/{{ invoice.id }}/approve" style="margin:0;">
+            <input type="hidden" name="comments" value="{{ invoice.review_comments or 'Verified and approved' }}">
+            <button type="submit" class="btn btn-primary" {% if invoice.critical_error_count > 0 %}disabled title="Resolve critical errors before approval"{% endif %}>
+              <i data-lucide="check-circle-2" size="14"></i> Approve Invoice
+            </button>
+          </form>
+
+          <form method="post" action="/review/{{ invoice.id }}/reject" style="margin:0;display:flex;gap:6px;">
+            <input name="comments" class="form-control" style="width:200px;" placeholder="Rejection reason...">
+            <button type="submit" class="btn btn-danger"><i data-lucide="x-circle" size="14"></i> Reject</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Validation Results -->
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header">
+        <h2 class="panel-title">GST Validation Results</h2>
+        <span style="font-size:12px;color:var(--text-muted);">{{ invoice.validation_summary }}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>Rule</th>
+              <th>Explanation &amp; Guidance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for vr in invoice.validation_results %}
+            <tr>
+              <td>
+                <span class="badge {% if vr.severity == 'Critical' %}badge-critical{% elif vr.severity == 'Warning' %}badge-warning{% elif vr.severity == 'Information' %}badge-info{% else %}badge-passed{% endif %}">
+                  {{ vr.severity }}
+                </span>
+              </td>
+              <td class="mono" style="font-size:11.5px;">
+                {{ vr.rule_id }}<br>
+                <span style="color:var(--text-muted);">{{ vr.field_name }}</span>
+              </td>
+              <td style="font-size:12.5px;">
+                <div>{{ vr.message }}</div>
+                {% if vr.actual_value or vr.expected_value %}
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+                  {% if vr.actual_value %}Actual: <code class="mono">{{ vr.actual_value }}</code>{% endif %}
+                  {% if vr.expected_value %} &middot; Expected: <code class="mono">{{ vr.expected_value }}</code>{% endif %}
+                </div>
+                {% endif %}
+                {% if vr.suggested_correction %}
+                <div style="font-size:11.5px;color:var(--accent);margin-top:2px;">Suggestion: {{ vr.suggested_correction }}</div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Line Items -->
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header">
+        <h2 class="panel-title">Extracted Line Items ({{ invoice.line_items | length }})</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Description</th>
+              <th>HSN/SAC</th>
+              <th class="right">Qty</th>
+              <th class="right">Rate</th>
+              <th class="right">Taxable</th>
+              <th class="right">GST%</th>
+              <th class="right">Tax</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for li in invoice.line_items %}
+            <tr>
+              <td>{{ li.line_number }}</td>
+              <td>{{ li.description or '—' }}</td>
+              <td class="mono">{{ li.hsn_sac or '—' }}</td>
+              <td class="right num">{{ li.quantity }}</td>
+              <td class="right num">{{ li.unit_price | currency }}</td>
+              <td class="right num">{{ li.taxable_amount | currency }}</td>
+              <td class="right num">{{ li.gst_rate }}%</td>
+              <td class="right num">{{ li.tax_amount | currency }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" style="color:var(--text-muted);">No tabular line items extracted.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Review Action History -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Review History</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Status Change</th>
+              <th>Comments</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ra in invoice.review_actions %}
+            <tr>
+              <td class="mono" style="font-size:11.5px;">{{ ra.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ ra.user.username if ra.user else 'system' }}</td>
+              <td class="mono">{{ ra.action }}</td>
+              <td>{{ ra.previous_status or '—' }} &rarr; {{ ra.new_status or '—' }}</td>
+              <td>{{ ra.comments or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="color:var(--text-muted);">No review actions yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Overview</h1>
+    <p class="page-subtitle">Real-time GST purchase invoice pipeline, validation metrics, and client compliance status.</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="/inbox" class="btn btn-primary"><i data-lucide="upload" size="15"></i> Upload Invoices</a>
+    <a href="/review" class="btn"><i data-lucide="clipboard-check" size="15"></i> Review Queue ({{ kpis.needs_review }})</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Clients</div>
+    <div class="kpi-value">{{ kpis.total_clients }}</div>
+    <div class="kpi-meta">Accessible entities</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Invoices</div>
+    <div class="kpi-value">{{ kpis.total_invoices }}</div>
+    <div class="kpi-meta">{{ total_documents }} document(s)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Uploaded / Processing</div>
+    <div class="kpi-value">{{ kpis.uploaded + kpis.processing }}</div>
+    <div class="kpi-meta">{{ kpis.uploaded }} uploaded &middot; {{ kpis.processing }} processing</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Needs Review</div>
+    <div class="kpi-value" style="color:var(--warning);">{{ kpis.needs_review }}</div>
+    <div class="kpi-meta">{{ kpis.extracted }} clean extracted</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Approved</div>
+    <div class="kpi-value" style="color:var(--success);">{{ kpis.approved }}</div>
+    <div class="kpi-meta">Export-ready</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Rejected / Failed</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ kpis.rejected + kpis.failed }}</div>
+    <div class="kpi-meta">{{ kpis.rejected }} rejected &middot; {{ kpis.failed }} failed</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Monthly Invoice Processing</h2>
+      <span style="font-size:12px;color:var(--text-muted);">Database records</span>
+    </div>
+    <div class="panel-body">
+      {% if monthly_series %}
+        {% for m in monthly_series %}
+        <div class="bar-row">
+          <div class="bar-label mono">{{ m.month }}</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:{{ ((m.count / max_month_count) * 100) | round }}%;"></div>
+          </div>
+          <div class="num" style="min-width:130px;text-align:right;font-size:12px;">
+            <strong>{{ m.count }}</strong> inv &middot; ₹{{ m.amount | currency }}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--text-muted);font-size:13px;">No invoices processed yet for the selected filters.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Validation Error Distribution</h2>
+      <span style="font-size:12px;color:var(--text-muted);">Top flagged GST rules</span>
+    </div>
+    <div class="panel-body">
+      {% if error_dist %}
+        {% for err in error_dist %}
+        <div class="bar-row">
+          <div class="bar-label mono" title="{{ err.rule_id }}">{{ err.rule_id }}</div>
+          <div class="bar-track">
+            <div class="bar-fill {{ 'critical' if err.severity == 'Critical' else 'warning' }}" style="width:{{ err.pct }}%;"></div>
+          </div>
+          <div class="num" style="min-width:85px;text-align:right;">
+            <span class="badge {{ 'badge-critical' if err.severity == 'Critical' else 'badge-warning' }}">{{ err.count }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--text-muted);font-size:13px;">No validation errors recorded for the selected filters.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:16px;">
+  <div class="panel-header">
+    <h2 class="panel-title">Client-wise Invoice Statistics</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Client Name</th>
+          <th>GSTIN</th>
+          <th class="right">Total Invoices</th>
+          <th class="right">Approved</th>
+          <th class="right">Needs Review</th>
+          <th class="right">Taxable Value (₹)</th>
+          <th class="right">Invoice Total (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in client_breakdown %}
+        <tr>
+          <td><a href="/clients/{{ row.id }}"><strong>{{ row.name }}</strong></a></td>
+          <td class="mono">{{ row.gstin }}</td>
+          <td class="right num">{{ row.total_count }}</td>
+          <td class="right num">{{ row.approved_count }}</td>
+          <td class="right num">{{ row.review_count }}</td>
+          <td class="right num">{{ row.taxable_sum | currency }}</td>
+          <td class="right num"><strong>{{ row.total_sum | currency }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--text-muted);">No clients assigned.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Recent Uploads &amp; Processing Status</h2>
+      <a href="/inbox" style="font-size:12px;">View Inbox</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Client</th>
+            <th>Method</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for doc in recent_uploads %}
+          <tr>
+            <td>
+              {% if doc.invoice %}
+              <a href="/review/{{ doc.invoice.id }}">{{ doc.original_filename }}</a>
+              {% else %}
+              {{ doc.original_filename }}
+              {% endif %}
+            </td>
+            <td style="font-size:12px;">{{ doc.client.name if doc.client else '' }}</td>
+            <td class="mono" style="font-size:11.5px;">{{ doc.extraction_method or '—' }}</td>
+            <td>
+              <span class="badge {% if doc.status == 'Approved' %}badge-approved{% elif doc.status == 'Needs Review' %}badge-review{% elif doc.status in ['Failed', 'Rejected'] %}badge-failed{% else %}badge-extracted{% endif %}">
+                {{ doc.status }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No documents uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Recent Review Actions</h2>
+      <a href="/audit" style="font-size:12px;">Audit Logs</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Invoice</th>
+            <th>Reviewer</th>
+            <th>Action</th>
+            <th>Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for act in recent_reviews %}
+          <tr>
+            <td>
+              <a href="/review/{{ act.invoice_id }}">{{ act.invoice.invoice_number or ('#' ~ act.invoice_id) }}</a>
+            </td>
+            <td>{{ act.user.username if act.user else 'system' }}</td>
+            <td class="mono">{{ act.action }}</td>
+            <td>
+              <span class="badge {% if act.new_status == 'Approved' %}badge-approved{% elif act.new_status == 'Rejected' %}badge-rejected{% else %}badge-review{% endif %}">
+                {{ act.new_status or 'Updated' }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No review actions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

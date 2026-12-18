@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme or 'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }} — {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="/static/js/htmx.min.js"></script>
+  <script src="/static/js/lucide.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark">GF</span>
+        <div class="brand-text">
+          <span class="brand-title">GSTFlow</span>
+          <span class="brand-sub">CA Invoice Workbench</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item {% if active_nav == 'overview' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="layout-dashboard" size="16"></i> Overview</span>
+        </a>
+        <a href="/clients" class="nav-item {% if active_nav == 'clients' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="building-2" size="16"></i> Clients</span>
+        </a>
+        <a href="/inbox" class="nav-item {% if active_nav == 'inbox' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="inbox" size="16"></i> Invoice Inbox</span>
+        </a>
+        <a href="/review" class="nav-item {% if active_nav == 'review' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="clipboard-check" size="16"></i> Review Queue</span>
+          {% if needs_review_count > 0 %}
+          <span class="nav-badge">{{ needs_review_count }}</span>
+          {% endif %}
+        </a>
+        <a href="/register" class="nav-item {% if active_nav == 'register' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="table-2" size="16"></i> Purchase Register</span>
+        </a>
+        <a href="/exports" class="nav-item {% if active_nav == 'exports' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="file-output" size="16"></i> Exports</span>
+        </a>
+        <a href="/audit" class="nav-item {% if active_nav == 'audit' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="shield-check" size="16"></i> Audit Logs</span>
+        </a>
+        <a href="/settings" class="nav-item {% if active_nav == 'settings' %}active{% endif %}">
+          <span class="nav-item-left"><i data-lucide="settings" size="16"></i> Settings</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        GSTFlow v{{ app_version }} &middot; Synthetic Demo Ready
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <form method="get" action="{{ request.url.path }}" class="search-form">
+            <i data-lucide="search" size="14"></i>
+            <input type="text" name="q" value="{{ search_query or '' }}" placeholder="Search invoice #, supplier, GSTIN...">
+          </form>
+
+          <form method="post" action="/context/switch" class="context-form">
+            <input type="hidden" name="redirect_to" value="{{ request.url.path }}">
+            <select name="fy_id" class="topbar-select" onchange="this.form.submit()" title="Financial Year">
+              <option value="all" {% if not selected_fy_id %}selected{% endif %}>All FYs</option>
+              {% for fy in financial_years %}
+              <option value="{{ fy.id }}" {% if selected_fy_id == fy.id %}selected{% endif %}>FY {{ fy.label }}</option>
+              {% endfor %}
+            </select>
+
+            <select name="client_id" class="topbar-select" onchange="this.form.submit()" title="Active Client">
+              <option value="all" {% if not selected_client_id %}selected{% endif %}>All Assigned Clients</option>
+              {% for c in clients %}
+              <option value="{{ c.id }}" {% if selected_client_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </div>
+
+        <div class="topbar-right">
+          <div class="notif-wrapper">
+            <button type="button" id="notifToggleBtn" class="icon-btn" title="Notifications">
+              <i data-lucide="bell" size="16"></i>
+              {% if notification_count > 0 %}
+              <span class="notif-dot">{{ notification_count }}</span>
+              {% endif %}
+            </button>
+            <div id="notifDropdown" class="notif-dropdown">
+              <div class="notif-header">
+                <span>Compliance Alerts</span>
+                <span class="text-muted">{{ needs_review_count }} review / {{ failed_count }} failed</span>
+              </div>
+              {% if recent_alerts %}
+                {% for inv in recent_alerts %}
+                <a href="/review/{{ inv.id }}" class="notif-item">
+                  <strong>{{ inv.invoice_number or ('Invoice #' ~ inv.id) }}</strong>
+                  <div style="color:var(--text-muted);font-size:11.5px;">
+                    {{ inv.critical_error_count }} critical, {{ inv.warning_count }} warning &middot; {{ inv.supplier_name or 'Unknown Supplier' }}
+                  </div>
+                </a>
+                {% endfor %}
+              {% else %}
+                <div class="notif-item" style="color:var(--text-muted);">No pending review alerts.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <form method="post" action="/settings/theme" style="margin:0;">
+            <input type="hidden" name="redirect_to" value="{{ request.url.path }}">
+            <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
+            <button type="submit" class="icon-btn" title="Toggle Light/Dark Theme">
+              <i data-lucide="{{ 'sun' if theme == 'dark' else 'moon' }}" size="16"></i>
+            </button>
+          </form>
+
+          <div class="user-pill">
+            <span>{{ current_user.full_name }}</span>
+            <span class="role-tag">{{ current_user.role }}</span>
+          </div>
+
+          <a href="/logout" class="btn btn-sm" title="Sign Out">
+            <i data-lucide="log-out" size="14"></i> Logout
+          </a>
+        </div>
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

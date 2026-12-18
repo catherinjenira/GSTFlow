@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Monthly Purchase Register</h1>
+    <p class="page-subtitle">Calculated strictly from Approved purchase invoices matching client and financial year filters.</p>
+  </div>
+  <a href="/register/download.csv?{% if selected_client_id %}client_id={{ selected_client_id }}&{% endif %}{% if selected_fy_id %}fy_id={{ selected_fy_id }}&{% endif %}{% if selected_month %}month={{ selected_month }}{% endif %}" class="btn btn-primary">
+    <i data-lucide="download" size="15"></i> Download Register CSV
+  </a>
+</div>
+
+<div class="panel" style="margin-bottom:16px;">
+  <div class="panel-body">
+    <form method="get" action="/register" class="form-grid" style="align-items:end;">
+      <div class="form-group">
+        <label>Client</label>
+        <select name="client_id" class="form-control">
+          <option value="all">All Assigned Clients</option>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {% if selected_client_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Financial Year</label>
+        <select name="fy_id" class="form-control">
+          <option value="all">All FYs</option>
+          {% for fy in financial_years %}
+          <option value="{{ fy.id }}" {% if selected_fy_id == fy.id %}selected{% endif %}>FY {{ fy.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Month</label>
+        <select name="month" class="form-control">
+          <option value="">All Months in FY</option>
+          {% for m_num, m_name in month_options %}
+          <option value="{{ m_num }}" {% if selected_month == m_num %}selected{% endif %}>{{ m_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card"><div class="kpi-label">Approved Invoices</div><div class="kpi-value">{{ register.totals.invoice_count }}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Total Taxable (₹)</div><div class="kpi-value">{{ register.totals.taxable_value | currency }}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Total CGST (₹)</div><div class="kpi-value">{{ register.totals.cgst_amount | currency }}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Total SGST (₹)</div><div class="kpi-value">{{ register.totals.sgst_amount | currency }}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Total IGST (₹)</div><div class="kpi-value">{{ register.totals.igst_amount | currency }}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Grand Total (₹)</div><div class="kpi-value">{{ register.totals.total_amount | currency }}</div></div>
+</div>
+
+<div class="panel" style="margin-bottom:16px;">
+  <div class="panel-header"><h2 class="panel-title">Supplier-wise Summary</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Supplier Name</th>
+          <th>Supplier GSTIN</th>
+          <th class="right">Invoices</th>
+          <th class="right">Taxable (₹)</th>
+          <th class="right">CGST (₹)</th>
+          <th class="right">SGST (₹)</th>
+          <th class="right">IGST (₹)</th>
+          <th class="right">Total (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in register.supplier_summary %}
+        <tr>
+          <td><strong>{{ s.supplier_name }}</strong></td>
+          <td class="mono">{{ s.supplier_gstin }}</td>
+          <td class="right num">{{ s.invoice_count }}</td>
+          <td class="right num">{{ s.taxable_value | currency }}</td>
+          <td class="right num">{{ s.cgst_amount | currency }}</td>
+          <td class="right num">{{ s.sgst_amount | currency }}</td>
+          <td class="right num">{{ s.igst_amount | currency }}</td>
+          <td class="right num"><strong>{{ s.total_amount | currency }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--text-muted);">No approved invoices found for this period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2 class="panel-title">Approved Purchase Invoices ({{ register.invoices | length }})</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Invoice #</th>
+          <th>Supplier</th>
+          <th>GSTIN</th>
+          <th class="right">Taxable (₹)</th>
+          <th class="right">CGST (₹)</th>
+          <th class="right">SGST (₹)</th>
+          <th class="right">IGST (₹)</th>
+          <th class="right">Total (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in register.invoices %}
+        <tr>
+          <td class="mono">{{ inv.invoice_date.isoformat() if inv.invoice_date else '' }}</td>
+          <td class="mono"><a href="/review/{{ inv.id }}">{{ inv.invoice_number }}</a></td>
+          <td>{{ inv.supplier_name }}</td>
+          <td class="mono">{{ inv.supplier_gstin }}</td>
+          <td class="right num">{{ inv.taxable_value | currency }}</td>
+          <td class="right num">{{ inv.cgst_amount | currency }}</td>
+          <td class="right num">{{ inv.sgst_amount | currency }}</td>
+          <td class="right num">{{ inv.igst_amount | currency }}</td>
+          <td class="right num"><strong>{{ inv.total_amount | currency }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="color:var(--text-muted);">No approved invoices in register.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

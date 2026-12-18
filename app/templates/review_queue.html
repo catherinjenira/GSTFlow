@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Review Queue</h1>
+    <p class="page-subtitle">Inspect doubtful invoices, resolve GST validation errors, and approve verified purchase vouchers.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div class="filter-tabs">
+      {% for st in ['Needs Review', 'Extracted', 'Approved', 'Rejected', 'all'] %}
+      <a href="/review?status_filter={{ st | urlencode }}" class="filter-tab {% if status_filter == st %}active{% endif %}">
+        {{ 'All Invoices' if st == 'all' else st }}
+      </a>
+      {% endfor %}
+    </div>
+    <span style="font-size:12px;color:var(--text-muted);">{{ invoices | length }} invoice(s)</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Date</th>
+          <th>Client</th>
+          <th>Supplier / GSTIN</th>
+          <th class="right">Taxable (₹)</th>
+          <th class="right">Total (₹)</th>
+          <th>Validation</th>
+          <th>Status</th>
+          <th class="right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td class="mono"><strong>{{ inv.invoice_number or ('#' ~ inv.id) }}</strong></td>
+          <td class="mono">{{ inv.invoice_date.isoformat() if inv.invoice_date else 'MISSING' }}</td>
+          <td style="font-size:12.5px;">{{ inv.client.name if inv.client else '' }}</td>
+          <td>
+            <div>{{ inv.supplier_name or 'Unknown' }}</div>
+            <div class="mono" style="font-size:11.5px;color:var(--text-muted);">{{ inv.supplier_gstin or 'MISSING' }}</div>
+          </td>
+          <td class="right num">{{ inv.taxable_value | currency }}</td>
+          <td class="right num"><strong>{{ inv.total_amount | currency }}</strong></td>
+          <td>
+            {% if inv.critical_error_count > 0 %}
+            <span class="badge badge-critical">{{ inv.critical_error_count }} Critical</span>
+            {% endif %}
+            {% if inv.warning_count > 0 %}
+            <span class="badge badge-warning">{{ inv.warning_count }} Warning</span>
+            {% endif %}
+            {% if inv.critical_error_count == 0 and inv.warning_count == 0 %}
+            <span class="badge badge-passed">All Passed</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge {% if inv.status == 'Approved' %}badge-approved{% elif inv.status == 'Needs Review' %}badge-review{% elif inv.status == 'Rejected' %}badge-rejected{% else %}badge-extracted{% endif %}">
+              {{ inv.status }}
+            </span>
+          </td>
+          <td class="right">
+            <a href="/review/{{ inv.id }}" class="btn btn-sm btn-primary">Open Review</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="color:var(--text-muted);">No invoices in this queue filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ client_obj.name }}</h1>
+    <p class="page-subtitle mono">GSTIN: {{ client_obj.gstin }} &middot; State: {{ client_obj.state_name }} ({{ client_obj.state_code }})</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="/clients" class="btn">Back to Clients</a>
+    <a href="/inbox?client_id={{ client_obj.id }}" class="btn btn-primary">Open Invoice Inbox</a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Edit Client Details</h2>
+    </div>
+    <div class="panel-body">
+      <form method="post" action="/clients/{{ client_obj.id }}/edit">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label>Client Legal Name</label>
+          <input name="name" type="text" class="form-control" value="{{ client_obj.name }}" required>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label>GSTIN</label>
+          <input name="gstin" type="text" class="form-control mono" maxlength="15" value="{{ client_obj.gstin }}" required>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Email</label>
+            <input name="email" type="email" class="form-control" value="{{ client_obj.email or '' }}">
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input name="phone" type="text" class="form-control" value="{{ client_obj.phone or '' }}">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label>Tally Ledger Name</label>
+          <input name="tally_ledger_name" type="text" class="form-control" value="{{ client_obj.tally_ledger_name or '' }}">
+        </div>
+        <div class="form-group" style="margin-top:10px;margin-bottom:14px;">
+          <label>Registered Address</label>
+          <input name="address" type="text" class="form-control" value="{{ client_obj.address or '' }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Client Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Recent Client Invoices ({{ client_invoices | length }})</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Invoice #</th>
+            <th>Supplier</th>
+            <th>Date</th>
+            <th class="right">Total (₹)</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in client_invoices %}
+          <tr>
+            <td><a href="/review/{{ inv.id }}" class="mono">{{ inv.invoice_number or ('#' ~ inv.id) }}</a></td>
+            <td>{{ inv.supplier_name or 'Unknown' }}</td>
+            <td class="mono">{{ inv.invoice_date.isoformat() if inv.invoice_date else 'Missing' }}</td>
+            <td class="right num">{{ inv.total_amount | currency }}</td>
+            <td><span class="badge {% if inv.status == 'Approved' %}badge-approved{% elif inv.status == 'Needs Review' %}badge-review{% elif inv.status == 'Rejected' %}badge-rejected{% else %}badge-extracted{% endif %}">{{ inv.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--text-muted);">No invoices uploaded for this client yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

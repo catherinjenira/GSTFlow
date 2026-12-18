@@ -1,0 +1,15 @@
+services:
+  gstflow:
+    build: .
+    container_name: gstflow-app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - TESSERACT_CMD=/usr/bin/tesseract
+    volumes:
+      - ./storage:/app/storage
+      - ./sample_data:/app/sample_data
+      - ./reports:/app/reports
+    restart: unless-stopped

@@ -1,0 +1,67 @@
+{
+  "total_invoices": 160,
+  "elapsed_seconds": 93.82,
+  "pdf_invoices": 120,
+  "pdf_all_fields_exact": 120,
+  "image_invoices": 40,
+  "image_all_fields_exact": 39,
+  "overall_field_accuracy_pct": 99.92,
+  "field_accuracy_pct": {
+    "supplier_gstin": 100.0,
+    "invoice_number": 100.0,
+    "invoice_date": 100.0,
+    "taxable_value": 100.0,
+    "cgst_amount": 100.0,
+    "sgst_amount": 100.0,
+    "igst_amount": 99.38,
+    "total_amount": 100.0
+  },
+  "clean_invoices_total": 105,
+  "clean_false_positives": 0,
+  "error_detection": {
+    "incorrect_invoice_total": {
+      "total": 5,
+      "caught": 5
+    },
+    "incorrect_igst_application": {
+      "total": 5,
+      "caught": 5
+    },
+    "missing_gstin": {
+      "total": 5,
+      "caught": 5
+    },
+    "state_code_mismatch": {
+      "total": 5,
+      "caught": 5
+    },
+    "incorrect_cgst_sgst_split": {
+      "total": 5,
+      "caught": 5
+    },
+    "rounding_mismatch": {
+      "total": 5,
+      "caught": 5
+    },
+    "duplicate_invoice_number": {
+      "total": 5,
+      "caught": 5
+    },
+    "invalid_gstin_format": {
+      "total": 5,
+      "caught": 5
+    },
+    "missing_invoice_date": {
+      "total": 5,
+      "caught": 5
+    },
+    "incorrect_taxable_value": {
+      "total": 5,
+      "caught": 5
+    },
+    "incorrect_gstin_checksum": {
+      "total": 5,
+      "caught": 5
+    }
+  }
+}

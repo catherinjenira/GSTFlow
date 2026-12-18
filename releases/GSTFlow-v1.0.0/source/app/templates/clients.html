@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Clients</h1>
+    <p class="page-subtitle">Manage GST-registered client entities. Access is strictly isolated at the backend per assigned staff user.</p>
+  </div>
+</div>
+
+{% if flash_msg %}
+<div class="alert alert-success">{{ flash_msg }}</div>
+{% endif %}
+{% if flash_err %}
+<div class="alert alert-danger">{{ flash_err }}</div>
+{% endif %}
+
+<div class="panel" style="margin-bottom:18px;">
+  <div class="panel-header">
+    <h2 class="panel-title">Add New Client</h2>
+  </div>
+  <div class="panel-body">
+    <form method="post" action="/clients">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="c_name">Client Legal Name *</label>
+          <input id="c_name" name="name" type="text" class="form-control" required placeholder="e.g. Horizon Textiles Pvt Ltd">
+        </div>
+        <div class="form-group">
+          <label for="c_gstin">GSTIN (15 chars) *</label>
+          <input id="c_gstin" name="gstin" type="text" class="form-control mono" maxlength="15" required placeholder="27AABCH1234F1Z5">
+        </div>
+        <div class="form-group">
+          <label for="c_email">Accounts Email</label>
+          <input id="c_email" name="email" type="email" class="form-control" placeholder="accounts@client.example">
+        </div>
+        <div class="form-group">
+          <label for="c_phone">Phone</label>
+          <input id="c_phone" name="phone" type="text" class="form-control" placeholder="+91-22-...">
+        </div>
+        <div class="form-group">
+          <label for="c_ledger">Tally Ledger Name</label>
+          <input id="c_ledger" name="tally_ledger_name" type="text" class="form-control" placeholder="Optional Tally company/ledger">
+        </div>
+        <div class="form-group">
+          <label for="c_addr">Registered Address</label>
+          <input id="c_addr" name="address" type="text" class="form-control" placeholder="City, State, PIN">
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <button type="submit" class="btn btn-primary"><i data-lucide="plus" size="15"></i> Create Client</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">Assigned Clients ({{ clients | length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Client Name</th>
+          <th>GSTIN</th>
+          <th>State</th>
+          <th>Email</th>
+          <th class="right">Invoices</th>
+          <th class="right">Total Value (₹)</th>
+          <th class="right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clients %}
+        {% set st = client_stats.get(c.id, {'count': 0, 'total': 0.0}) %}
+        <tr>
+          <td><a href="/clients/{{ c.id }}"><strong>{{ c.name }}</strong></a></td>
+          <td class="mono">{{ c.gstin }}</td>
+          <td>{{ c.state_name }} ({{ c.state_code }})</td>
+          <td>{{ c.email or '—' }}</td>
+          <td class="right num">{{ st.count }}</td>
+          <td class="right num">{{ st.total | currency }}</td>
+          <td class="right">
+            <a href="/clients/{{ c.id }}" class="btn btn-sm">Details / Edit</a>
+            <a href="/inbox?client_id={{ c.id }}" class="btn btn-sm">Inbox</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--text-muted);">No clients accessible to your account.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
