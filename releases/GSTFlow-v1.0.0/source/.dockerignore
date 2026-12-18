@@ -1,0 +1,16 @@
+venv/
+backend/
+releases/
+.git/
+.github/
+.pytest_cache/
+**/__pycache__/
+**/*.pyc
+.env
+storage/gstflow.db*
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/generated/*
+!storage/generated/.gitkeep
+storage/watched/*
+!storage/watched/.gitkeep

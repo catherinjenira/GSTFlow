@@ -135,12 +135,37 @@ run.bat
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### Docker
+### Docker (Recommended Portable Deployment)
+
+GSTFlow includes a self-contained [Dockerfile](Dockerfile), `.dockerignore`, `docker-entrypoint.sh`, and [docker-compose.yml](docker-compose.yml) with Python 3.10, Tesseract OCR, SQLite initialization, and the 16-invoice starter dataset pre-configured.
+
+**Option A — Docker Compose (Recommended):**
 ```bash
 docker compose up --build
 ```
 
-Open **http://127.0.0.1:8000** in your browser.
+**Option B — Standalone `docker build` & `docker run`:**
+```bash
+docker build -t gstflow:1.0.0 .
+docker run -d --name gstflow -p 8000:8000 -v gstflow_storage:/app/storage gstflow:1.0.0
+```
+On first startup, the container automatically runs `scripts/init_db.py` and `scripts/seed_demo_invoices.py`, then starts Uvicorn on port `8000` (with `/health` check). Open **http://127.0.0.1:8000** in your browser.
+
+**Sharing the Built Image Offline (`.tar`):**
+```bash
+docker save -o gstflow-v1.0.0-docker.tar gstflow:1.0.0
+# On another machine:
+docker load -i gstflow-v1.0.0-docker.tar
+docker run -d -p 8000:8000 -v gstflow_storage:/app/storage gstflow:1.0.0
+```
+
+### Cloud Hosting Note (Why Not Vercel)
+GSTFlow cannot be deployed directly to **Vercel Serverless Functions** because:
+1. **Bundle size**: Installed Python dependencies (`PyMuPDF`, `Pandas`, `NumPy`, `Pillow`, `lxml`, `ReportLab`, `FastAPI`) total ~250 MB unzipped, hitting/exceeding Vercel's 250 MB serverless function limit.
+2. **System binaries**: Vercel's Python serverless runtime does not include `tesseract-ocr` for scanned PDF/image OCR.
+3. **Storage**: Vercel serverless filesystems are read-only outside `/tmp`, preventing persistent SQLite (`storage/gstflow.db`) and uploaded invoice storage.
+
+To host GSTFlow in the cloud, deploy the included `Dockerfile` on any container platform with persistent disk support (such as **Render**, **Railway**, **Fly.io**, or a VPS).
 
 ---
 
